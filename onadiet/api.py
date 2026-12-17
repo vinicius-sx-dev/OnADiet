@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from onadiet.assessments import Answers, triage
+from onadiet.menu_candidates import MenuCandidate, MenuCheck, check_menu
 
 
 app = FastAPI(title="OnADiet")
@@ -103,3 +104,13 @@ def list_assessments(account: Account, connection: Connection, before: int | Non
             answers=answers, triage_status=triage(answers),
         ))
     return result
+
+
+@app.post("/menu-candidates/validate")
+def validate_candidate(candidate: MenuCandidate, account: Account, connection: Connection) -> MenuCheck:
+    try:
+        return check_menu(connection, account, candidate)
+    except ValueError as error:
+        code = str(error)
+        status = 409 if code in {"account_unavailable", "current_review_required", "outside_pilot"} else 422
+        raise HTTPException(status, code) from None
